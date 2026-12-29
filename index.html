@@ -103,6 +103,7 @@ a{color:inherit}
   <button id="prev" aria-label="Sebelumnya">‹</button><h2 id="judul"></h2><button id="next" aria-label="Berikutnya">›</button>
   <button id="mBulan">Bulan</button><button id="mTahun">Tahun</button>
   <button id="today">Hari ini</button><button id="muat">Muat ulang</button>
+  <button id="unduh">Unduh rekap</button><button id="templat">Unduh template</button><button id="bukaUnggah">Unggah Excel</button>
   <span id="status" role="status"></span>
 </div>
 <div id="kal"></div>
@@ -137,6 +138,14 @@ a{color:inherit}
   <div class="bar"><button class="utama">Simpan link</button><button type="button" id="hapusA">Hapus</button><button type="button" id="tutupA">Tutup</button></div>
   <p role="alert"></p>
 </form></dialog>
+<dialog id="dlgU"><form id="fu">
+  <label>File template (.xlsx atau .csv)<input type="file" name="berkas" accept=".xlsx,.csv" required></label>
+  <label>PIN departemen<input type="password" name="pin" required></label>
+  <p>Satu file untuk satu departemen. Baris yang sudah ada (judul dan tanggal mulai sama) dilewati.</p>
+  <div class="bar"><button class="utama">Unggah</button><button type="button" id="tutupU">Tutup</button></div>
+  <p role="alert" style="white-space:pre-line"></p>
+</form></dialog>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script>
 // TEMPEL URL Web App Apps Script di sini (berakhiran /exec)
 const API_URL = "https://script.google.com/macros/s/AKfycbxOhQhaHA3Wlrmprwq2CuM-wgur4-sRr361eTEczD9iL4s8A9FO6VYyz___rTNMkmyq1Q/exec";
@@ -434,6 +443,94 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
   addEventListener("pointermove",dekati);
   addEventListener("pointerdown",dekati);
 }
+
+// ---- Rekap, template, dan unggah Excel ----
+const KOLOM = ["Departemen","Judul Kegiatan","Tanggal Mulai","Tanggal Selesai","Jam","Status","Lokasi","Keterangan","Link"];
+const FIELD = ["departemen","judul","mulai","selesai","jam","status","lokasi","keterangan","link"];
+const STATUS = ["Rencana","Berjalan","Selesai","Ditunda","Batal"];
+const tglID = t => t.split("-").reverse().join("/");
+function lembar(wb, nama, baris, lebar) {
+  const ws = XLSX.utils.aoa_to_sheet(baris);
+  ws["!cols"] = lebar.map(wch => ({wch}));
+  XLSX.utils.book_append_sheet(wb, ws, nama);
+}
+$("#unduh").onclick = () => {
+  const y = view.getFullYear(), m = view.getMonth(), thn = mode==="tahun";
+  const awal = iso(new Date(y,thn?0:m,1)), akhir = iso(new Date(y,thn?12:m+1,0));
+  const list = data.filter(a => a.jenis!=="arsip" && aktif.has(a.departemen) && a.mulai<=akhir && a.selesai>=awal)
+    .sort((a,b) => a.mulai.localeCompare(b.mulai));
+  const wb = XLSX.utils.book_new();
+  lembar(wb,"Rekap",[KOLOM, ...list.map(a => FIELD.map(f =>
+    f==="departemen" ? DEPT[a[f]][0] : f==="mulai"||f==="selesai" ? tglID(a[f]) : f==="status" ? a[f]||"Rencana" : a[f]||""))],[42,36,15,15,8,11,20,36,30]);
+  lembar(wb,"Ringkasan",[["Departemen",...STATUS,"Total"], ...[...aktif].map(k => {
+    const d = list.filter(a => a.departemen===k);
+    return [DEPT[k][0], ...STATUS.map(st => d.filter(a => (a.status||"Rencana")===st).length), d.length];
+  })],[44,10,10,10,10,10,8]);
+  XLSX.writeFile(wb, `Rekap_Program_Kerja_${thn?y:y+"-"+String(m+1).padStart(2,"0")}.xlsx`);
+};
+$("#templat").onclick = () => {
+  const wb = XLSX.utils.book_new();
+  lembar(wb,"Agenda",[KOLOM],[20,36,15,15,8,11,20,36,30]);
+  lembar(wb,"Petunjuk",[["Isi data di lembar Agenda. Jangan ubah judul kolom."],
+    ["Wajib diisi: Departemen, Judul Kegiatan, Tanggal Mulai"],
+    ["Tanggal: DD/MM/YYYY. Tanggal Selesai kosong = sama dengan Tanggal Mulai"],
+    ["Jam: HH:MM (boleh kosong). Status: "+STATUS.join(", ")],[],["Kode","Departemen"],
+    ...Object.entries(DEPT).map(([k,v]) => [k,v[0]])],[14,50]);
+  XLSX.writeFile(wb,"Template_Program_Kerja.xlsx");
+};
+function bacaTanggal(v) {
+  let y,m,d,x;
+  if (typeof v==="number") ({y,m,d} = XLSX.SSF.parse_date_code(v)||{});
+  else if ((x = String(v).trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) [,y,m,d] = x.map(Number);
+  else if ((x = String(v).trim().match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/))) [,d,m,y] = x.map(Number);
+  const t = new Date(y,m-1,d);
+  return t.getFullYear()===y && t.getMonth()===m-1 && t.getDate()===d ? iso(t) : "";
+}
+function bacaJam(v) {
+  if (v==="") return "";
+  if (typeof v==="number") { const n = Math.round((v%1)*1440); return String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0"); }
+  const x = String(v).trim().match(/^([01]?\d|2[0-3])[:.]([0-5]\d)$/);
+  return x ? x[1].padStart(2,"0")+":"+x[2] : null;
+}
+async function unggah(f) {
+  const pesan = f.querySelector("[role=alert]"), tbl = f.querySelector(".utama");
+  tbl.disabled = true; pesan.textContent = "Memproses…";
+  try {
+    const wb = XLSX.read(await f.elements.berkas.files[0].arrayBuffer(), {type:"array", raw:true});
+    const [judul=[], ...isi] = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, defval:""});
+    if (KOLOM.some((k,i) => String(judul[i]).trim()!==k)) throw new Error("Judul kolom tidak sesuai template.");
+    const salah = [], baris = [];
+    isi.forEach((r,n) => {
+      if (r.every(v => String(v).trim()==="")) return;
+      const a = Object.fromEntries(FIELD.map((k,i) => [k, k==="mulai"||k==="selesai"||k==="jam" ? r[i]??"" : String(r[i]??"").trim()]));
+      const dept = Object.keys(DEPT).find(k => [k,DEPT[k][0]].some(x => x.toLowerCase()===a.departemen.toLowerCase()));
+      const mulai = bacaTanggal(a.mulai), selesai = a.selesai==="" ? mulai : bacaTanggal(a.selesai), jam = bacaJam(a.jam);
+      const status = STATUS.find(x => x.toLowerCase()===(a.status||"Rencana").toLowerCase());
+      const e = [!dept&&"departemen", !a.judul&&"judul", !mulai&&"tanggal mulai", (!selesai||selesai<mulai)&&"tanggal selesai", jam===null&&"jam", !status&&"status", a.link&&!aman(a.link)&&"link"].filter(Boolean);
+      if (e.length) salah.push(`Baris ${n+2}: periksa ${e.join(", ")}`);
+      else baris.push({...a, departemen:dept, mulai, selesai, jam, status});
+    });
+    if (salah.length) throw new Error("Belum ada yang diunggah.\n"+salah.slice(0,8).join("\n"));
+    if (new Set(baris.map(a => a.departemen)).size>1) throw new Error("Satu file hanya untuk satu departemen.");
+    await muat();
+    const kunci = a => [a.departemen,a.judul.toLowerCase(),a.mulai].join("|");
+    const ada = new Set(data.filter(a => a.jenis!=="arsip").map(kunci));
+    const baru = baris.filter(a => !ada.has(kunci(a)) && ada.add(kunci(a)));
+    if (!baru.length) throw new Error("Tidak ada data baru untuk diunggah.");
+    if (baru.length>200) throw new Error("Maksimal 200 baris sekali unggah.");
+    if (!API_URL) data.push(...baru.map(a => ({...a, id:crypto.randomUUID()})));
+    else {
+      const r = await (await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({action:"impor",pin:f.elements.pin.value,data:baru})})).json();
+      if (!r.ok) throw new Error(r.error);
+    }
+    await muat();
+    pesan.textContent = `${baru.length} agenda ditambahkan, ${baris.length-baru.length} dilewati.`;
+  } catch (e) { pesan.textContent = e.message; }
+  finally { tbl.disabled = false; }
+}
+$("#bukaUnggah").onclick = () => { $("#fu").reset(); $("#fu").querySelector("[role=alert]").textContent = ""; $("#dlgU").showModal(); };
+$("#tutupU").onclick = () => $("#dlgU").close();
+$("#fu").onsubmit = e => { e.preventDefault(); unggah($("#fu")); };
 </script>
 </body>
 </html>
