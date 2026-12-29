@@ -89,12 +89,14 @@ a{color:inherit}
 </style>
 </head>
 <body>
-<div id="masuk" hidden><div><h2>WorkBoard SDM</h2><p>Masuk dengan email yang terdaftar.</p>
+<div id="masuk" hidden><div><h2>WorkBoard SDM</h2><p id="info">Masuk dengan email terdaftar. Lupa sandi? Hubungi admin SDM.</p>
 <form id="fm">
-  <input type="email" name="email" placeholder="Email" autocomplete="email" required>
-  <input name="kode" placeholder="Kode 6 angka" inputmode="numeric" autocomplete="one-time-code" maxlength="6" hidden>
-  <button class="utama">Kirim kode</button>
-  <button type="button" id="ulang" hidden>Ganti email / kirim ulang</button>
+  <input type="email" name="email" placeholder="Email" autocomplete="username" required>
+  <input type="password" name="sandi" placeholder="Kata sandi" autocomplete="current-password" required>
+  <input type="password" name="baru" placeholder="Sandi baru (min. 10 karakter)" autocomplete="new-password" minlength="10" hidden>
+  <input type="password" name="ulang" placeholder="Ulangi sandi baru" autocomplete="new-password" hidden>
+  <button class="utama">Masuk</button>
+  <button type="button" id="batal" hidden>Batal</button>
 </form>
 <p id="pesanMasuk" role="alert"></p></div></div>
 <aside>
@@ -106,7 +108,7 @@ a{color:inherit}
 <div id="filter"></div>
 </aside>
 <main>
-<header><div><h2>Program Kerja</h2>Kalender kerja bersama Divisi SDM</div><div id="akun" hidden><small id="siapa"></small> <button id="keluar">Keluar</button></div><button class="utama" id="tambah">+ Tambah</button></header>
+<header><div><h2>Program Kerja</h2>Kalender kerja bersama Divisi SDM</div><div id="akun" hidden><small id="siapa"></small> <button id="gantiSandi">Ganti sandi</button> <button id="keluar">Keluar</button></div><button class="utama" id="tambah">+ Tambah</button></header>
 <div class="stats" id="stats"></div>
 <div class="panel" id="panelKal">
 <div class="bar">
@@ -342,7 +344,7 @@ function buka(a) {
 async function api(action, isi) {
   // text/plain menghindari preflight CORS
   const r = await (await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({action,token,data:isi})})).json();
-  if (!r.ok) { if (r.kode==="LOGIN") keluar(r.error); throw new Error(r.error); }
+  if (!r.ok) { if (r.kode==="LOGIN") keluar(r.error); if (r.kode==="GANTI") tahap(true); throw new Error(r.error); }
   return r;
 }
 async function muat() {
@@ -365,7 +367,7 @@ async function muat() {
 }
 function keluar(pesan) {
   simpanSesi(""); user = null; data = [];
-  $("#fm").reset(); tahapKode(false);
+  tahap(false);
   document.querySelectorAll("dialog[open]").forEach(d => d.close());
   $("#akun").hidden = true;
   $("#masuk").hidden = false;
@@ -576,32 +578,35 @@ $("#tutupU").onclick = () => $("#dlgU").close();
 $("#fu").onsubmit = e => { e.preventDefault(); unggah($("#fu")); };
 </script>
 <script>
-function tahapKode(ya) {
-  const f = $("#fm");
-  f.elements.email.readOnly = ya;
-  f.elements.kode.hidden = $("#ulang").hidden = !ya;
-  f.elements.kode.required = ya;
-  f.querySelector(".utama").textContent = ya ? "Masuk" : "Kirim kode";
+function tahap(ganti) {
+  const f = $("#fm"), e = f.elements;
+  f.reset();
+  e.email.hidden = ganti; e.email.required = !ganti;
+  e.baru.hidden = e.ulang.hidden = $("#batal").hidden = !ganti;
+  e.baru.required = e.ulang.required = ganti;
+  e.sandi.placeholder = ganti ? "Sandi saat ini" : "Kata sandi";
+  f.querySelector(".utama").textContent = ganti ? "Simpan sandi baru" : "Masuk";
+  if (ganti) $("#masuk").hidden = false;
 }
-$("#fm").onsubmit = async e => {
-  e.preventDefault();
-  const f = $("#fm"), tbl = f.querySelector(".utama"), pesan = $("#pesanMasuk");
-  const isi = {email:f.elements.email.value, kode:f.elements.kode.value};
+$("#fm").onsubmit = async ev => {
+  ev.preventDefault();
+  const f = $("#fm"), e = f.elements, tbl = f.querySelector(".utama"), pesan = $("#pesanMasuk");
+  const ganti = !e.baru.hidden;
+  if (ganti && e.baru.value !== e.ulang.value) return pesan.textContent = "Ulangan sandi baru tidak sama.";
   tbl.disabled = true; pesan.textContent = "Memproses…";
   try {
-    if (f.elements.kode.hidden) {
-      await api("minta",isi);
-      tahapKode(true);
-      pesan.textContent = "Jika email terdaftar, kode sudah dikirim. Cek juga folder spam.";
-    } else {
-      simpanSesi((await api("masuk",isi)).token);
-      f.reset(); tahapKode(false); pesan.textContent = "";
-      await muat();
-    }
+    if (ganti) await api("ganti",{lama:e.sandi.value, baru:e.baru.value});
+    else simpanSesi((await api("masuk",{email:e.email.value, sandi:e.sandi.value})).token);
+    tahap(false); pesan.textContent = "";
+    await muat();
   } catch (err) { pesan.textContent = err.message; }
   finally { tbl.disabled = false; }
 };
-$("#ulang").onclick = () => { tahapKode(false); $("#fm").elements.kode.value = ""; $("#pesanMasuk").textContent = ""; };
+$("#gantiSandi").onclick = () => { $("#pesanMasuk").textContent = ""; tahap(true); };
+$("#batal").onclick = () => {
+  if (user) { tahap(false); $("#masuk").hidden = true; }
+  else { api("keluar").catch(() => {}); keluar(); }
+};
 $("#keluar").onclick = () => { api("keluar").catch(() => {}); keluar(); };
 if (API_URL && !token) $("#masuk").hidden = false;
 </script>
