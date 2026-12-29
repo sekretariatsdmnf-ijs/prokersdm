@@ -11,42 +11,75 @@
 *{box-sizing:border-box}
 body{margin:0;padding:20px;background:var(--bg);color:var(--ink);font:14px "Plus Jakarta Sans",system-ui,sans-serif}
 main{max-width:1150px;margin:auto}
-h1{font-size:28px;font-weight:800;margin:0 0 14px}
-h2{font-size:18px;margin:0;min-width:170px;text-align:center}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
-button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 12px}
-button{cursor:pointer}
-.utama{background:var(--ink);color:var(--card);font-weight:600}
-.chip{border-left:8px solid var(--c)}
+body{padding:0;display:flex}
+aside{width:250px;flex:none;background:#0d2d4f;color:#fff;padding:18px 12px;min-height:100vh}
+aside h1{font-size:20px;margin:0 8px 18px}
+aside p{color:#a9c3dc;margin:16px 8px 8px}
+aside button{display:flex;gap:8px;justify-content:space-between;width:100%;text-align:left;margin-bottom:6px;background:#163d66;color:#fff;border:0}
+.chip{border-left:6px solid var(--c)}
 .chip[aria-pressed=false]{opacity:.4}
-#status{color:var(--mute);margin-left:auto}
+main{flex:1;min-width:0;padding:18px}
+header{background:linear-gradient(120deg,#0b2442,#17508a);color:#fff;border-radius:16px;padding:24px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+header h2{font-size:22px;margin:0}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+button{cursor:pointer}
+.utama,[aria-current=true]{background:#f97316;border-color:#f97316;color:#fff;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:14px 0}
+.kartu,.panel{background:var(--card);border-radius:14px;padding:16px}
+.kartu b{display:block;font-size:28px}
+.kartu small,#status{color:var(--mute)}
+.meter{height:5px;background:var(--line);margin-top:8px}
+.meter i{display:block;height:100%;background:var(--c)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+#judul{margin:0;font-size:20px;min-width:180px;text-align:center}
+.tahun{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.bulan{border:1px solid var(--line);border-radius:12px;padding:10px}
+.bulan.kini{border:2px solid #f97316}
+.bulan>button{display:flex;justify-content:space-between;width:100%;border:0;padding:2px;font-weight:800}
+.mini,.grid{display:grid;grid-template-columns:repeat(7,1fr)}
+.mini{gap:2px;text-align:center;font-size:12px}
+.mini button{border:0;padding:4px 0;border-radius:6px}
+.mini .now,.now b{outline:2px solid #f97316;border-radius:4px}
+.mini .isi{color:#fff;font-weight:600}
+.minggu{color:#e5484d}
 .scroll{overflow-x:auto}
-.grid{display:grid;grid-template-columns:repeat(7,minmax(105px,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
-.hari{background:var(--card);padding:8px;font-weight:600}
-.sel{background:var(--card);min-height:108px;padding:5px;cursor:pointer}
-.luar{opacity:.45}
-.now b{background:var(--ink);color:var(--card);border-radius:4px;padding:1px 6px}
+.grid{grid-template-columns:repeat(7,minmax(95px,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.hari,.sel{background:var(--card);padding:6px}
+.sel{min-height:100px;cursor:pointer}
+.luar{opacity:.4}
 .ev{display:block;width:100%;text-align:left;margin-top:4px;padding:3px 6px;font-size:12px;border:0;border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 18%,var(--card));overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#daftar{margin-top:14px}
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;width:min(440px,94vw)}
 dialog label{display:block;margin-bottom:8px;font-weight:600}
 dialog :is(input,select,textarea){display:block;width:100%;margin-top:3px;font-weight:400}
+@media(max-width:760px){body{display:block}aside{width:auto;min-height:0}}
 </style>
 </head>
 <body>
+<aside>
+<h1>WorkBoard SDM</h1>
+<button id="semua">Semua departemen</button>
+<p>Filter departemen</p>
+<div id="filter"></div>
+</aside>
 <main>
-<h1>Kalender Kerja Bersama Divisi SDM</h1>
-<div class="bar" id="filter"></div>
+<header><div><h2>Program Kerja</h2>Kalender kerja bersama Divisi SDM</div><button class="utama" id="tambah">+ Tambah</button></header>
+<div class="stats" id="stats"></div>
+<div class="panel">
 <div class="bar">
-  <button id="prev" aria-label="Bulan sebelumnya">‹</button><h2 id="bulan"></h2><button id="next" aria-label="Bulan berikutnya">›</button>
+  <button id="prev" aria-label="Sebelumnya">‹</button><h2 id="judul"></h2><button id="next" aria-label="Berikutnya">›</button>
+  <button id="mBulan">Bulan</button><button id="mTahun">Tahun</button>
   <button id="today">Hari ini</button><button id="muat">Muat ulang</button>
-  <button class="utama" id="tambah">Tambah agenda</button>
   <span id="status" role="status"></span>
 </div>
-<div class="scroll"><div class="grid" id="grid"></div></div>
+<div id="kal"></div>
+</div>
+<div class="panel" id="daftar"></div>
 </main>
 <dialog id="dlg"><form id="f">
   <input type="hidden" name="id">
   <label>Departemen/unit<select name="departemen"></select></label>
+  <label>Status<select name="status"><option>Rencana</option><option>Berjalan</option><option>Selesai</option><option>Ditunda</option><option>Batal</option></select></label>
   <label>Judul kegiatan<input name="judul" required maxlength="120"></label>
   <label>Tanggal mulai<input type="date" name="mulai" required></label>
   <label>Tanggal selesai<input type="date" name="selesai" required></label>
@@ -71,50 +104,109 @@ const DEPT = {
 const $ = s => document.querySelector(s);
 const iso = d => new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), {className:cls||"", textContent:text||""});
-let data = [], view = new Date(), aktif = new Set(Object.keys(DEPT));
+let data = [], view = new Date(), mode = "tahun", aktif = new Set(Object.keys(DEPT));
 view.setDate(1);
 
+const NAMA_BULAN = i => new Date(2026,i,1).toLocaleDateString("id-ID",{month:"long"});
 for (const [k,[nama,warna]] of Object.entries(DEPT)) {
-  const b = el("button","chip",nama);
+  const b = el("button","chip");
+  b.dataset.k = k;
   b.style.setProperty("--c",warna);
-  b.setAttribute("aria-pressed","true");
-  b.onclick = () => {
-    aktif.has(k) ? aktif.delete(k) : aktif.add(k);
-    b.setAttribute("aria-pressed",aktif.has(k));
-    render();
-  };
+  b.onclick = () => { aktif.has(k) ? aktif.delete(k) : aktif.add(k); render(); };
   $("#filter").append(b);
   $("#f").departemen.add(new Option(nama,k));
 }
 
+const pada = (t,list) => list.filter(a => a.mulai<=t && a.selesai>=t);
+const warna = a => (DEPT[a.departemen]||[,"#777"])[1];
+function tombol(cls,teks,aksi) { const b = el("button",cls,teks); b.type="button"; b.onclick=aksi; return b; }
+function keBulan(m) { view.setMonth(m); mode="bulan"; render(); }
+
 function render() {
-  $("#bulan").textContent = view.toLocaleDateString("id-ID",{month:"long",year:"numeric"});
-  const g = $("#grid");
-  g.replaceChildren(...["Sen","Sel","Rab","Kam","Jum","Sab","Min"].map(h => el("div","hari",h)));
-  const offset = (view.getDay()+6)%7;
-  const hari = new Date(view.getFullYear(), view.getMonth()+1, 0).getDate();
-  for (let i=0; i < Math.ceil((offset+hari)/7)*7; i++) {
-    const d = new Date(view.getFullYear(), view.getMonth(), 1-offset+i), t = iso(d);
-    const c = el("div","sel"+(d.getMonth()!=view.getMonth()?" luar":"")+(t==iso(new Date())?" now":""));
-    c.append(el("b","",d.getDate()));
-    c.onclick = () => buka({mulai:t,selesai:t});
-    data.filter(a => aktif.has(a.departemen) && a.mulai<=t && a.selesai>=t)
-      .sort((a,b) => a.jam.localeCompare(b.jam))
-      .forEach(a => {
-        const b = el("button","ev",(a.jam?a.jam+" ":"")+a.judul);
-        b.style.setProperty("--c",(DEPT[a.departemen]||[,"#777"])[1]);
-        b.title = [(DEPT[a.departemen]||[""])[0],a.judul,a.lokasi,a.keterangan].filter(Boolean).join("\n");
-        b.onclick = e => { e.stopPropagation(); buka(a); };
+  const y = view.getFullYear(), m = view.getMonth(), thn = mode==="tahun";
+  const awal = iso(new Date(y,thn?0:m,1)), akhir = iso(new Date(y,thn?12:m+1,0)), kini = iso(new Date());
+  const periode = data.filter(a => a.mulai<=akhir && a.selesai>=awal);
+  const list = periode.filter(a => aktif.has(a.departemen));
+  $("#judul").textContent = thn ? "Kalender "+y : NAMA_BULAN(m)+" "+y;
+  $("#mBulan").setAttribute("aria-current",!thn);
+  $("#mTahun").setAttribute("aria-current",thn);
+  document.querySelectorAll(".chip").forEach(b => {
+    const k = b.dataset.k;
+    b.setAttribute("aria-pressed",aktif.has(k));
+    b.replaceChildren(el("span","",DEPT[k][0]), el("b","",periode.filter(a => a.departemen===k).length));
+  });
+
+  const hitung = st => list.filter(a => (a.status||"Rencana")===st).length;
+  const telat = list.filter(a => a.selesai<kini && !["Selesai","Batal"].includes(a.status)).length;
+  $("#stats").replaceChildren(...[
+    ["Total program",list.length,list.length,"#2563c9",`Rencana ${hitung("Rencana")}`],
+    ["Capaian program",hitung("Selesai"),hitung("Selesai"),"#10b981","selesai"],
+    ["Sedang berjalan",hitung("Berjalan"),hitung("Berjalan"),"#f59e0b",`Ditunda ${hitung("Ditunda")}`],
+    ["Melewati jadwal",telat,telat,"#ef4444",`Batal ${hitung("Batal")}`]
+  ].map(([label,n,porsi,c,ket]) => {
+    const k = el("div","kartu"), bar = el("div","meter"), isi = el("i");
+    const p = list.length ? Math.round(porsi/list.length*100) : 0;
+    isi.style.width = p+"%"; bar.style.setProperty("--c",c); bar.append(isi);
+    k.append(el("small","",label), el("b","",n), el("small","",`${p}% · ${ket}`), bar);
+    return k;
+  }));
+
+  if (thn) {
+    const wrap = el("div","tahun");
+    for (let b=0; b<12; b++) {
+      const kartu = el("div","bulan"+(iso(new Date(y,b,1)).slice(0,7)===kini.slice(0,7)?" kini":""));
+      const a1 = iso(new Date(y,b,1)), a2 = iso(new Date(y,b+1,0));
+      const kepala = tombol("",NAMA_BULAN(b),() => keBulan(b));
+      kepala.append(el("small","",list.filter(a => a.mulai<=a2 && a.selesai>=a1).length+" program"));
+      const g = el("div","mini");
+      g.append(...["S","S","R","K","J","S","M"].map(h => el("span","",h)));
+      for (let i=(new Date(y,b,1).getDay()+6)%7; i>0; i--) g.append(el("span"));
+      for (let h=1; h<=new Date(y,b+1,0).getDate(); h++) {
+        const d = new Date(y,b,h), t = iso(d), ada = pada(t,list);
+        const c = tombol((t===kini?"now ":"")+(d.getDay()%6===0?"minggu":""), h, () => keBulan(b));
+        if (ada.length) {
+          const w = [...new Set(ada.map(warna))];
+          c.classList.add("isi");
+          c.style.background = `linear-gradient(90deg,${w.map((x,i) => `${x} ${i*100/w.length}% ${(i+1)*100/w.length}%`)})`;
+          c.title = ada.map(a => a.judul).join("\n");
+        }
+        g.append(c);
+      }
+      kartu.append(kepala,g); wrap.append(kartu);
+    }
+    $("#kal").replaceChildren(wrap);
+  } else {
+    const g = el("div","grid"), offset = (new Date(y,m,1).getDay()+6)%7;
+    g.append(...["Sen","Sel","Rab","Kam","Jum","Sab","Min"].map(h => el("div","hari",h)));
+    for (let i=0; i<Math.ceil((offset+new Date(y,m+1,0).getDate())/7)*7; i++) {
+      const d = new Date(y,m,1-offset+i), t = iso(d);
+      const c = el("div","sel"+(d.getMonth()!==m?" luar":"")+(t===kini?" now":""));
+      c.append(el("b","",d.getDate()));
+      c.onclick = () => buka({mulai:t,selesai:t});
+      pada(t,data.filter(a => aktif.has(a.departemen))).forEach(a => {
+        const b = tombol("ev",a.judul,e => { e.stopPropagation(); buka(a); });
+        b.style.setProperty("--c",warna(a));
         c.append(b);
       });
-    g.append(c);
+      g.append(c);
+    }
+    const s = el("div","scroll"); s.append(g);
+    $("#kal").replaceChildren(s);
   }
+
+  $("#daftar").replaceChildren(el("b","",list.length?"Daftar program":"Belum ada program pada periode ini. Klik + Tambah."),
+    ...list.sort((a,b) => a.mulai.localeCompare(b.mulai)).map(a => {
+      const b = tombol("ev",`${a.mulai} s.d. ${a.selesai} | ${a.judul} | ${a.status||"Rencana"}`,() => buka(a));
+      b.style.setProperty("--c",warna(a));
+      return b;
+    }));
 }
 
 function buka(a) {
   const f = $("#f");
   f.reset(); f.id.value = "";
   for (const [k,v] of Object.entries(a)) if (f.elements[k]) f.elements[k].value = v;
+  f.elements.status.value = a.status || "Rencana";
   f.departemen.disabled = !!a.id;
   $("#hapus").hidden = !a.id;
   $("#pesan").textContent = "";
@@ -163,9 +255,13 @@ $("#hapus").onclick = () => {
 $("#dlg").onclose = () => $("#hapus").textContent = "Hapus";
 $("#tutup").onclick = () => $("#dlg").close();
 $("#tambah").onclick = () => buka({mulai:iso(new Date()),selesai:iso(new Date())});
-$("#prev").onclick = () => { view.setMonth(view.getMonth()-1); render(); };
-$("#next").onclick = () => { view.setMonth(view.getMonth()+1); render(); };
-$("#today").onclick = () => { view = new Date(); view.setDate(1); render(); };
+function geser(n) { mode==="tahun" ? view.setFullYear(view.getFullYear()+n) : view.setMonth(view.getMonth()+n); render(); }
+$("#prev").onclick = () => geser(-1);
+$("#next").onclick = () => geser(1);
+$("#mBulan").onclick = () => { mode="bulan"; render(); };
+$("#mTahun").onclick = () => { mode="tahun"; render(); };
+$("#today").onclick = () => { view = new Date(); view.setDate(1); mode="bulan"; render(); };
+$("#semua").onclick = () => { aktif = new Set(Object.keys(DEPT)); render(); };
 $("#muat").onclick = muat;
 setInterval(() => API_URL && !$("#dlg").open && muat(), 60000);
 muat();
