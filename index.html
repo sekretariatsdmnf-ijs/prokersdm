@@ -93,10 +93,34 @@ a{color:inherit}
 .mata{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--mute);padding:6px;display:flex}
 .mata[aria-pressed=false] .coret{display:none}
 input::-ms-reveal{display:none}
+#atas{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--card);margin:-18px -18px 16px;padding:8px 18px;min-height:56px;border-bottom:1px solid var(--line)}
+#atas>small{color:var(--mute)}
+#akun{position:relative;margin-left:auto}
+#akun summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;border:1px solid var(--line);border-radius:30px;padding:3px 14px 3px 3px}
+#akun summary::-webkit-details-marker{display:none}
+#avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#17508a;color:#fff;font-weight:800;border:2px solid #86d93c}
+#nama,#peran{display:block;line-height:1.3;max-width:220px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#peran{color:#ea580c;font-weight:600;font-size:12px}
+.menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:grid;gap:6px;min-width:230px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;box-shadow:0 8px 24px #0003}
+.menu small{color:var(--mute);overflow-wrap:anywhere}
+#masuk{background:linear-gradient(135deg,#071a33,#0d2d4f 45%,#17508a);overflow:auto}
+#masuk canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#masuk>div{position:relative;margin:auto;width:min(390px,100%);padding:28px 26px;border-radius:22px;background:#ffffff14;border:1px solid #ffffff33;backdrop-filter:blur(8px);box-shadow:0 24px 60px #0007}
+#masuk img{width:120px;height:120px;filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 10px #ffffffaa)}
+#masuk h2{width:fit-content;margin:6px auto 0;font:700 32px/1.2 "Fredoka",system-ui,sans-serif;--a:#4da3ff;--b:#86d93c}
+#masuk h2 .huruf{--x:calc(var(--i)*16px)!important}
+#masuk .sub{margin:2px 0 16px;font-weight:600}
+#masuk #info{font-size:13px;color:#b9d2ea}
+#fm{width:100%}
+#fm input{border-radius:12px;padding:12px 14px}
+#fm .utama{border-radius:12px;padding:12px;box-shadow:0 8px 20px #f9731655}
+#fm #batal{background:transparent;color:#fff;border-color:#ffffff55}
+#pesanMasuk{min-height:1.2em;color:#fde68a;margin-bottom:0}
 </style>
 </head>
 <body>
-<div id="masuk" hidden><div><h2>WorkBoard SDM</h2><p id="info">Masuk dengan email terdaftar. Lupa sandi? Hubungi admin SDM.</p>
+<div id="masuk" hidden><div><h2>WorkBoard SDM</h2><p class="sub">Kalender kerja bersama Divisi SDM</p>
+<p id="info">Masuk dengan email terdaftar. Lupa sandi? Hubungi admin SDM.</p>
 <form id="fm">
   <input type="email" name="email" placeholder="Email" autocomplete="username" required>
   <input type="password" name="sandi" placeholder="Kata sandi" autocomplete="current-password" required>
@@ -115,7 +139,14 @@ input::-ms-reveal{display:none}
 <div id="filter"></div>
 </aside>
 <main>
-<header><div><h2>Program Kerja</h2>Kalender kerja bersama Divisi SDM</div><div id="akun" hidden><small id="siapa"></small> <button id="gantiSandi">Ganti sandi</button> <button id="keluar">Keluar</button></div><button class="utama" id="tambah">+ Tambah</button></header>
+<div id="atas">
+<small id="tanggal"></small>
+<details id="akun" hidden>
+  <summary><span id="avatar"></span><span><b id="nama"></b><small id="peran"></small></span></summary>
+  <div class="menu"><small id="siapa"></small><button id="gantiSandi">Ganti sandi</button><button id="keluar">Keluar</button></div>
+</details>
+</div>
+<header><div><h2>Program Kerja</h2>Kalender kerja bersama Divisi SDM</div><button class="utama" id="tambah">+ Tambah</button></header>
 <div class="stats" id="stats"></div>
 <div class="panel" id="panelKal">
 <div class="bar">
@@ -364,7 +395,11 @@ async function muat() {
     data = r.data; user = r.user;
     $("#masuk").hidden = true;
     $("#akun").hidden = false;
-    $("#siapa").textContent = user.email + (user.admin ? " (admin)" : "");
+    $("#siapa").textContent = user.email;
+    const nama = user.email.split("@")[0];
+    $("#nama").textContent = nama;
+    $("#avatar").textContent = nama[0].toUpperCase();
+    $("#peran").textContent = (DEPT[user.dept]||["Pengguna"])[0].replace("Dept. ","") + (user.admin ? " · Admin" : "");
     $("#status").textContent = "Diperbarui " + new Date().toLocaleTimeString("id-ID");
   } catch (e) {
     $("#status").textContent = e.message;
@@ -441,7 +476,7 @@ setInterval(() => API_URL && !$("#dlg").open && !$("#dlgA").open && muat(), 6000
 muat();
 
 // efek relasi: titik bergerak yang terhubung garis, ikut mendekat ke kursor
-["header","aside"].forEach(sel => {
+["header","aside","#masuk"].forEach(sel => {
   const h = document.querySelector(sel), c = document.createElement("canvas"), g = c.getContext("2d");
   c.setAttribute("aria-hidden","true"); h.prepend(c);
   const diam = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -471,7 +506,7 @@ muat();
 });
 
 // judul melompat saat kursor mendekat
-const JUDUL = [".merek h1","header h2"].map(sel => {
+const JUDUL = [".merek h1","header h2","#masuk h2"].map(sel => {
   const h = document.querySelector(sel), teks = h.textContent;
   h.setAttribute("aria-label",teks);
   h.replaceChildren(...[...teks].map((c,i) => {
@@ -627,6 +662,10 @@ $("#fm").onsubmit = async ev => {
   inp.replaceWith(w);
   w.append(inp,b);
 });
+$("#tanggal").textContent = new Date().toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+// menu akun tertutup saat klik di luar atau memilih menu
+addEventListener("click",ev => { if (!ev.target.closest("#akun summary")) $("#akun").open = false; });
+$("#masuk h2").before($(".merek img").cloneNode());
 $("#gantiSandi").onclick = () => { $("#pesanMasuk").textContent = ""; tahap(true); };
 $("#batal").onclick = () => {
   if (user) { tahap(false); $("#masuk").hidden = true; }
