@@ -76,6 +76,14 @@ a{color:inherit}
 .baris{display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-left:5px solid var(--c);border-bottom:1px solid var(--line);padding:8px}
 .baris span{flex:1;min-width:180px;overflow-wrap:anywhere}
 .tahun{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.mini .libur{background:#dc2626;color:#fff;font-weight:600}
+.mini .cuti{background:#fecaca;color:#7f1d1d;font-weight:600}
+.mini .isi.libur,.mini .isi.cuti{color:#fff;box-shadow:inset 0 0 0 2px #dc2626}
+.label{display:block;font-size:11px;padding:2px 5px;margin-top:4px;border-radius:4px;background:#dc2626;color:#fff}
+.label.cb{background:#fecaca;color:#7f1d1d}
+#libur{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:14px}
+#libur b{width:100%}
+#libur .label{margin:0;font-size:12px}
 </style>
 </head>
 <body>
@@ -98,6 +106,7 @@ a{color:inherit}
   <span id="status" role="status"></span>
 </div>
 <div id="kal"></div>
+<div id="libur"></div>
 </div>
 <div class="panel" id="daftar"></div>
 <div class="panel" id="arsip" hidden></div>
@@ -140,6 +149,16 @@ const DEPT = {
   KPO:["Dept. Kinerja dan Pengembangan Organisasi","#7656c4"]
 };
 const $ = s => document.querySelector(s);
+// Libur nasional & cuti bersama (SKB 3 Menteri). Tanda * = cuti bersama. Tambahkan tahun baru di sini.
+const DATA_LIBUR = {
+  "2026":"01-01 Tahun Baru Masehi;01-16 Isra Mikraj;*02-16 Imlek;02-17 Tahun Baru Imlek;*03-18 Nyepi;03-19 Hari Suci Nyepi;*03-20 Idulfitri;03-21 Idulfitri;03-22 Idulfitri;*03-23 Idulfitri;*03-24 Idulfitri;04-03 Wafat Yesus Kristus;04-05 Paskah;05-01 Hari Buruh;05-14 Kenaikan Yesus Kristus;*05-15 Kenaikan Yesus Kristus;05-27 Iduladha;*05-28 Iduladha;05-31 Waisak;06-01 Hari Lahir Pancasila;06-16 Tahun Baru Islam;08-17 Kemerdekaan RI;08-25 Maulid Nabi;*12-24 Natal;12-25 Natal",
+  "2027":"01-01 Tahun Baru Masehi;01-05 Isra Mikraj;*02-05 Imlek;02-06 Tahun Baru Imlek;03-08 Hari Suci Nyepi;*03-09 Idulfitri;03-10 Idulfitri;03-11 Idulfitri;*03-12 Idulfitri;*03-15 Idulfitri;*03-25 Wafat Yesus Kristus;03-26 Wafat Yesus Kristus;03-28 Paskah;05-01 Hari Buruh;05-06 Kenaikan Yesus Kristus;05-17 Iduladha;*05-18 Iduladha;*05-19 Waisak;05-20 Waisak;06-01 Hari Lahir Pancasila;06-06 Tahun Baru Islam;08-15 Maulid Nabi;08-17 Kemerdekaan RI;*12-24 Natal;12-25 Natal;12-26 Isra Mikraj"
+};
+const LIBUR = {};
+for (const [th,isi] of Object.entries(DATA_LIBUR)) isi.split(";").forEach(x => {
+  const cuti = x[0]==="*", y = x.slice(cuti?1:0);
+  LIBUR[th+"-"+y.slice(0,5)] = {cuti, nama:(cuti?"Cuti bersama ":"")+y.slice(6)};
+});
 const iso = d => new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), {className:cls||"", textContent:text??""});
 let data = [], view = new Date(), mode = "tahun", aktif = new Set(Object.keys(DEPT));
@@ -205,11 +224,13 @@ function render() {
       for (let h=1; h<=new Date(y,b+1,0).getDate(); h++) {
         const d = new Date(y,b,h), t = iso(d), ada = pada(t,list);
         const c = tombol((t===kini?"now ":"")+(d.getDay()%6===0?"minggu":""), h, () => keBulan(b));
+        const lb = LIBUR[t];
+        if (lb) { c.classList.add(lb.cuti?"cuti":"libur"); c.title = lb.nama; }
         if (ada.length) {
           const w = [...new Set(ada.map(warna))];
           c.classList.add("isi");
           c.style.background = `linear-gradient(90deg,${w.map((x,i) => `${x} ${i*100/w.length}% ${(i+1)*100/w.length}%`)})`;
-          c.title = ada.map(a => a.judul).join("\n");
+          c.title = [lb?.nama, ...ada.map(a => a.judul)].filter(Boolean).join("\n");
         }
         g.append(c);
       }
@@ -224,6 +245,7 @@ function render() {
       const c = el("div","sel"+(d.getMonth()!==m?" luar":"")+(t===kini?" now":""));
       c.append(el("b","",d.getDate()));
       c.onclick = () => buka({mulai:t,selesai:t});
+      if (LIBUR[t]) c.append(el("div","label"+(LIBUR[t].cuti?" cb":""),LIBUR[t].nama));
       pada(t,agenda.filter(a => aktif.has(a.departemen))).forEach(a => {
         const b = tombol("ev",a.judul,e => { e.stopPropagation(); buka(a); });
         b.style.setProperty("--c",warna(a));
@@ -234,6 +256,11 @@ function render() {
     const s = el("div","scroll"); s.append(g);
     $("#kal").replaceChildren(s);
   }
+
+  const hariLibur = Object.keys(LIBUR).filter(t => t>=awal && t<=akhir).sort();
+  $("#libur").replaceChildren(
+    el("b","",!DATA_LIBUR[y] ? `Data libur ${y} belum dimasukkan.` : hariLibur.length ? "Libur nasional dan cuti bersama" : "Tidak ada libur nasional pada bulan ini."),
+    ...hariLibur.map(t => el("span","label"+(LIBUR[t].cuti?" cb":""), new Date(t+"T00:00").toLocaleDateString("id-ID",{day:"numeric",month:"short"})+": "+LIBUR[t].nama)));
 
   $("#daftar").replaceChildren(el("b","",list.length?"Daftar program":"Belum ada program pada periode ini. Klik + Tambah."),
     ...list.sort((a,b) => a.mulai.localeCompare(b.mulai)).map(a => {
