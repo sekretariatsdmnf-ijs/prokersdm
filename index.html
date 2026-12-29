@@ -11,7 +11,7 @@
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1c29;--card:#172838;--ink:#e8eff5;--mute:#9db0c2;--line:#2c4155}}
 *{box-sizing:border-box}
 body{margin:0;padding:20px;background:var(--bg);color:var(--ink);font:14px "Plus Jakarta Sans",system-ui,sans-serif}
-main{max-width:1150px;margin:auto}
+main{margin:0}
 body{padding:0;display:flex}
 aside{width:250px;flex:none;background:#0d2d4f;color:#fff;padding:18px 12px;min-height:100vh}
 aside h1{font-size:20px;margin:0 8px 18px}
@@ -57,7 +57,7 @@ dialog :is(input,select,textarea){display:block;width:100%;margin-top:3px;font-w
 .merek{display:flex;align-items:center;gap:8px;margin-bottom:18px}
 .merek img{width:66px;height:66px;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px rgba(255,255,255,.6));flex:none}
 .merek h1{margin:0;font:700 22px/1.1 "Fredoka",system-ui,sans-serif}
-.merek h1{width:fit-content}
+.merek h1{width:fit-content;white-space:nowrap;font-size:19px}
 .huruf{display:inline-block;white-space:pre;transform-origin:bottom;color:transparent;background:linear-gradient(90deg,var(--a),var(--b),var(--a)) 0 0/300px 100%;-webkit-background-clip:text;background-clip:text;animation:warna 10s linear infinite}
 .merek h1{--a:#4da3ff;--b:#86d93c}
 header h2{--a:#fff;--b:#b7f07a;width:fit-content}
@@ -75,6 +75,7 @@ aside canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:non
 a{color:inherit}
 .baris{display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-left:5px solid var(--c);border-bottom:1px solid var(--line);padding:8px}
 .baris span{flex:1;min-width:180px;overflow-wrap:anywhere}
+.tahun{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
 </style>
 </head>
 <body>
@@ -140,7 +141,7 @@ const DEPT = {
 };
 const $ = s => document.querySelector(s);
 const iso = d => new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
-const el = (tag, cls, text) => Object.assign(document.createElement(tag), {className:cls||"", textContent:text||""});
+const el = (tag, cls, text) => Object.assign(document.createElement(tag), {className:cls||"", textContent:text??""});
 let data = [], view = new Date(), mode = "tahun", aktif = new Set(Object.keys(DEPT));
 view.setDate(1);
 
