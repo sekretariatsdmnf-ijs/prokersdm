@@ -95,6 +95,7 @@ a{color:inherit}
   <input type="password" name="sandi" placeholder="Kata sandi" autocomplete="current-password" required>
   <input type="password" name="baru" placeholder="Sandi baru (min. 10 karakter)" autocomplete="new-password" minlength="10" hidden>
   <input type="password" name="ulang" placeholder="Ulangi sandi baru" autocomplete="new-password" hidden>
+  <label><input type="checkbox" id="lihat"> Tampilkan kata sandi</label>
   <button class="utama">Masuk</button>
   <button type="button" id="batal" hidden>Batal</button>
 </form>
@@ -581,6 +582,7 @@ $("#fu").onsubmit = e => { e.preventDefault(); unggah($("#fu")); };
 function tahap(ganti) {
   const f = $("#fm"), e = f.elements;
   f.reset();
+  ["sandi","baru","ulang"].forEach(n => e[n].type = "password");
   e.email.hidden = ganti; e.email.required = !ganti;
   e.baru.hidden = e.ulang.hidden = $("#batal").hidden = !ganti;
   e.baru.required = e.ulang.required = ganti;
@@ -602,6 +604,7 @@ $("#fm").onsubmit = async ev => {
   } catch (err) { pesan.textContent = err.message; }
   finally { tbl.disabled = false; }
 };
+$("#lihat").onchange = ev => ["sandi","baru","ulang"].forEach(n => $("#fm").elements[n].type = ev.target.checked ? "text" : "password");
 $("#gantiSandi").onclick = () => { $("#pesanMasuk").textContent = ""; tahap(true); };
 $("#batal").onclick = () => {
   if (user) { tahap(false); $("#masuk").hidden = true; }
