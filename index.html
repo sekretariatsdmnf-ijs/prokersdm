@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalender Kerja Bersama SDM</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f3f6f8;--card:#fff;--ink:#14293d;--mute:#5d7083;--line:#d5dee6}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1c29;--card:#172838;--ink:#e8eff5;--mute:#9db0c2;--line:#2c4155}}
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:var(--bg);color:var(--ink);font:14px "Plus Jakarta Sans",system-ui,sans-serif}
+main{max-width:1150px;margin:auto}
+h1{font-size:28px;font-weight:800;margin:0 0 14px}
+h2{font-size:18px;margin:0;min-width:170px;text-align:center}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+button{cursor:pointer}
+.utama{background:var(--ink);color:var(--card);font-weight:600}
+.chip{border-left:8px solid var(--c)}
+.chip[aria-pressed=false]{opacity:.4}
+#status{color:var(--mute);margin-left:auto}
+.scroll{overflow-x:auto}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(105px,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.hari{background:var(--card);padding:8px;font-weight:600}
+.sel{background:var(--card);min-height:108px;padding:5px;cursor:pointer}
+.luar{opacity:.45}
+.now b{background:var(--ink);color:var(--card);border-radius:4px;padding:1px 6px}
+.ev{display:block;width:100%;text-align:left;margin-top:4px;padding:3px 6px;font-size:12px;border:0;border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 18%,var(--card));overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;width:min(440px,94vw)}
+dialog label{display:block;margin-bottom:8px;font-weight:600}
+dialog :is(input,select,textarea){display:block;width:100%;margin-top:3px;font-weight:400}
+</style>
+</head>
+<body>
+<main>
+<h1>Kalender Kerja Bersama Divisi SDM</h1>
+<div class="bar" id="filter"></div>
+<div class="bar">
+  <button id="prev" aria-label="Bulan sebelumnya">‹</button><h2 id="bulan"></h2><button id="next" aria-label="Bulan berikutnya">›</button>
+  <button id="today">Hari ini</button><button id="muat">Muat ulang</button>
+  <button class="utama" id="tambah">Tambah agenda</button>
+  <span id="status" role="status"></span>
+</div>
+<div class="scroll"><div class="grid" id="grid"></div></div>
+</main>
+<dialog id="dlg"><form id="f">
+  <input type="hidden" name="id">
+  <label>Departemen/unit<select name="departemen"></select></label>
+  <label>Judul kegiatan<input name="judul" required maxlength="120"></label>
+  <label>Tanggal mulai<input type="date" name="mulai" required></label>
+  <label>Tanggal selesai<input type="date" name="selesai" required></label>
+  <label>Jam (opsional)<input type="time" name="jam"></label>
+  <label>Lokasi<input name="lokasi" maxlength="120"></label>
+  <label>Keterangan<textarea name="keterangan" maxlength="500"></textarea></label>
+  <label>PIN departemen<input type="password" name="pin" required></label>
+  <div class="bar"><button class="utama">Simpan agenda</button><button type="button" id="hapus">Hapus</button><button type="button" id="tutup">Tutup</button></div>
+  <p id="pesan" role="alert"></p>
+</form></dialog>
+<script>
+// TEMPEL URL Web App Apps Script di sini (berakhiran /exec)
+const API_URL = "https://script.google.com/macros/s/AKfycbxOhQhaHA3Wlrmprwq2CuM-wgur4-sRr361eTEczD9iL4s8A9FO6VYyz___rTNMkmyq1Q/exec";
+
+const DEPT = {
+  SDM:["Divisi SDM","#2563c9"],
+  PP:["Dept. Pembelajaran dan Pengembangan","#0f8f7e"],
+  KHI:["Dept. Kesejahteraan dan Hubungan Industrial","#c2477f"],
+  PT:["Dept. Pemenuhan Talenta","#d07a12"],
+  KPO:["Dept. Kinerja dan Pengembangan Organisasi","#7656c4"]
+};
+const $ = s => document.querySelector(s);
+const iso = d => new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+const el = (tag, cls, text) => Object.assign(document.createElement(tag), {className:cls||"", textContent:text||""});
+let data = [], view = new Date(), aktif = new Set(Object.keys(DEPT));
+view.setDate(1);
+
+for (const [k,[nama,warna]] of Object.entries(DEPT)) {
+  const b = el("button","chip",nama);
+  b.style.setProperty("--c",warna);
+  b.setAttribute("aria-pressed","true");
+  b.onclick = () => {
+    aktif.has(k) ? aktif.delete(k) : aktif.add(k);
+    b.setAttribute("aria-pressed",aktif.has(k));
+    render();
+  };
+  $("#filter").append(b);
+  $("#f").departemen.add(new Option(nama,k));
+}
+
+function render() {
+  $("#bulan").textContent = view.toLocaleDateString("id-ID",{month:"long",year:"numeric"});
+  const g = $("#grid");
+  g.replaceChildren(...["Sen","Sel","Rab","Kam","Jum","Sab","Min"].map(h => el("div","hari",h)));
+  const offset = (view.getDay()+6)%7;
+  const hari = new Date(view.getFullYear(), view.getMonth()+1, 0).getDate();
+  for (let i=0; i < Math.ceil((offset+hari)/7)*7; i++) {
+    const d = new Date(view.getFullYear(), view.getMonth(), 1-offset+i), t = iso(d);
+    const c = el("div","sel"+(d.getMonth()!=view.getMonth()?" luar":"")+(t==iso(new Date())?" now":""));
+    c.append(el("b","",d.getDate()));
+    c.onclick = () => buka({mulai:t,selesai:t});
+    data.filter(a => aktif.has(a.departemen) && a.mulai<=t && a.selesai>=t)
+      .sort((a,b) => a.jam.localeCompare(b.jam))
+      .forEach(a => {
+        const b = el("button","ev",(a.jam?a.jam+" ":"")+a.judul);
+        b.style.setProperty("--c",(DEPT[a.departemen]||[,"#777"])[1]);
+        b.title = [(DEPT[a.departemen]||[""])[0],a.judul,a.lokasi,a.keterangan].filter(Boolean).join("\n");
+        b.onclick = e => { e.stopPropagation(); buka(a); };
+        c.append(b);
+      });
+    g.append(c);
+  }
+}
+
+function buka(a) {
+  const f = $("#f");
+  f.reset(); f.id.value = "";
+  for (const [k,v] of Object.entries(a)) if (f.elements[k]) f.elements[k].value = v;
+  f.departemen.disabled = !!a.id;
+  $("#hapus").hidden = !a.id;
+  $("#pesan").textContent = "";
+  $("#dlg").showModal();
+}
+
+async function muat() {
+  if (!API_URL) { $("#status").textContent = "Mode contoh: data belum tersimpan ke spreadsheet"; return render(); }
+  $("#status").textContent = "Memuat…";
+  try {
+    const r = await (await fetch(API_URL)).json();
+    data = r.data;
+    $("#status").textContent = "Diperbarui " + new Date().toLocaleTimeString("id-ID");
+  } catch { $("#status").textContent = "Gagal memuat. Periksa URL dan izin Web App."; }
+  render();
+}
+
+async function kirim(action) {
+  const f = $("#f"), d = Object.fromEntries(new FormData(f));
+  const pin = d.pin; delete d.pin;
+  d.departemen = f.departemen.value;
+  if (d.selesai < d.mulai) return $("#pesan").textContent = "Tanggal selesai harus setelah tanggal mulai.";
+  if (!API_URL) {
+    data = data.filter(a => a.id !== d.id);
+    if (action !== "hapus") data.push({...d, id:d.id||crypto.randomUUID()});
+  } else {
+    const tombol = f.querySelectorAll("button");
+    tombol.forEach(b => b.disabled = true);
+    $("#pesan").textContent = "Menyimpan…";
+    try {
+      // text/plain menghindari preflight CORS
+      const r = await (await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({action,pin,data:d})})).json();
+      if (!r.ok) throw new Error(r.error);
+    } catch (e) { return $("#pesan").textContent = e.message; }
+    finally { tombol.forEach(b => b.disabled = false); }
+  }
+  $("#dlg").close(); muat();
+}
+
+$("#f").onsubmit = e => { e.preventDefault(); kirim("simpan"); };
+$("#hapus").onclick = () => {
+  if (!$("#f").reportValidity()) return;
+  if ($("#hapus").textContent === "Hapus") return $("#hapus").textContent = "Klik lagi untuk hapus";
+  kirim("hapus");
+};
+$("#dlg").onclose = () => $("#hapus").textContent = "Hapus";
+$("#tutup").onclick = () => $("#dlg").close();
+$("#tambah").onclick = () => buka({mulai:iso(new Date()),selesai:iso(new Date())});
+$("#prev").onclick = () => { view.setMonth(view.getMonth()-1); render(); };
+$("#next").onclick = () => { view.setMonth(view.getMonth()+1); render(); };
+$("#today").onclick = () => { view = new Date(); view.setDate(1); render(); };
+$("#muat").onclick = muat;
+setInterval(() => API_URL && !$("#dlg").open && muat(), 60000);
+muat();
+</script>
+</body>
+</html>
